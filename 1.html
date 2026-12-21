@@ -8,8 +8,8 @@
     <meta name="google" content="notranslate">
     <meta property="og:image" content="메인.JPG"/>
     <meta charset="UTF-8" />
-    <!-- 사파리 더블 터치 확대 방지 및 모바일 최적화 뷰포트 설정 -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- 사파리 및 삼성 인터넷 핀치 줌 방지 뷰포트 설정 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <link rel="preconnect" href="https://fonts.gstatic.com" />
     <link
       href="https://fonts.googleapis.com/css2?family=Open+Sans&display=swap"
@@ -50,7 +50,7 @@
           src="앨범/100.gif"
           alt=""
         />
-        <div>
+        <div class="song-meta">
           <h2>Elin Forest</h2>
           <h3>엘린숲</h3>
           <h5 style="text-align: center">1 / 61</h5>
@@ -73,7 +73,7 @@
       </div>
       <!-- 일시정지 바로 아래 실시간 타이머 표시 영역 -->
       <div id="timer-display"></div>
-      <audio src="./노래/100.mp3"></audio>
+      <audio src="./노래/100.mp3" preload="metadata"></audio>
     </div>
 
     <div class="library">
