@@ -5,6 +5,16 @@
           box-sizing: border-box;
 }
 
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: none;
+}
+
 body {
   color: #adcaf2;
   font-family: "Open Sans", sans-serif;
@@ -19,41 +29,29 @@ body {
       -ms-flex-pack: center;
           justify-content: center;
   position: relative;
-  /* 사파리 더블 탭 확대 지연 방지 및 터치 최적화 */
-  touch-action: manipulation;
 }
 
-@media screen and (max-width: 2000px) {
-  .app {
-   width: 600px;
-   padding: 0 1rem;
-   max-height: 100vh;
-   overflow: hidden;
-   background-color: #1a1f28;
-   position: relative;
-  }
-}
-
-@media screen and (max-width: 1900px) {
-  .app {
-   width: 500px;
-   padding: 0 1rem;
-   max-height: 100vh;
-   overflow: hidden;
-   background-color: #1a1f28;
-   position: relative;
-  }
-}
-
-@media screen and (max-width: 700px) {
-  .app {
-   width: 700px;
-   padding: 0 1rem;
-   max-height: 100vh;
-   overflow: hidden;
-   background-color: #1a1f28;
-   position: relative;
-  }
+.app {
+  width: 100%;
+  max-width: 500px;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0.5rem 1rem;
+  overflow: hidden;
+  background-color: #1a1f28;
+  position: relative;
+  display: -webkit-box;
+  display: -ms-flexbox;
+  display: flex;
+  -webkit-box-orient: vertical;
+  -webkit-box-direction: normal;
+      -ms-flex-direction: column;
+          flex-direction: column;
+  -webkit-box-pack: justify;
+      -ms-flex-pack: justify;
+          justify-content: space-between;
+  touch-action: none;
 }
 
 /* 플레이어 상단 전반에 수채화처럼 은은하게 깔리는 백드롭 배경 */
@@ -66,6 +64,7 @@ body {
   overflow: hidden;
   z-index: 0;
   pointer-events: none;
+  touch-action: none;
 }
 
 .ambient-backdrop img {
@@ -97,7 +96,8 @@ body {
 
 /* Nav 전체를 재생목록(.library: 20) 위인 z-index 30으로 설정 */
 nav {
-  min-height: 10vh;
+  min-height: 56px;
+  width: 100%;
   display: -webkit-box;
   display: -ms-flexbox;
   display: flex;
@@ -107,11 +107,13 @@ nav {
   -webkit-box-pack: justify;
       -ms-flex-pack: justify;
           justify-content: space-between;
-  padding: 10px;
-  padding-top: 0px;
+  padding: 6px 10px 0;
   font-size: 1.2rem;
   position: relative;
   z-index: 30;
+  -webkit-box-flex: 0;
+      -ms-flex: 0 0 auto;
+          flex: 0 0 auto;
 }
 
 /* 재생목록이 열렸을 때 뒤로가기 버튼과 타이틀 문구 숨김 처리 */
@@ -152,9 +154,13 @@ nav .library-opened-link {
   border-color: #120f2e;
 }
 
-/* 앨범 정보 컨테이너 */
+/* 앨범 정보 컨테이너: 제목 길이에 상관없이 앨범 아트와 메타 영역 높이 고정 */
 .song-info {
-  min-height: 60vh;
+  -webkit-box-flex: 1;
+      -ms-flex: 1 1 auto;
+          flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   display: -webkit-box;
   display: -ms-flexbox;
   display: flex;
@@ -165,20 +171,26 @@ nav .library-opened-link {
   -webkit-box-align: center;
       -ms-flex-align: center;
           align-items: center;
-  -webkit-box-pack: space-evenly;
-      -ms-flex-pack: space-evenly;
-          justify-content: space-evenly;
+  -webkit-box-pack: center;
+      -ms-flex-pack: center;
+          justify-content: center;
+  gap: 0.9rem;
   overflow: hidden;
   -webkit-perspective: 1000px;
   perspective: 1000px;
   position: relative;
   z-index: 2;
+  touch-action: none;
 }
 
 /* 앨범 아트: 깊이감 있는 섀도우 및 사파리 렌더링 최적화 */
 .song-info img {
-  width: 88%;
-  max-width: 340px;
+  -webkit-box-flex: 0;
+      -ms-flex: 0 0 auto;
+          flex: 0 0 auto;
+  width: 82%;
+  max-width: 320px;
+  max-height: 36dvh;
   aspect-ratio: 1 / 1;
   object-fit: contain;
   border-radius: 14px;
@@ -305,27 +317,37 @@ nav .library-opened-link {
   animation: slideInLeft 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* 곡 제목 영역 컨테이너 (고정 너비 & 영역 이탈 숨김) */
-.song-info > div {
-  width: 85%;
+/* 곡 제목 및 메타 정보 영역 컨테이너 (고정 너비 & 영역 이탈 숨김) */
+.song-info > div,
+.song-info .song-meta {
+  -webkit-box-flex: 0;
+      -ms-flex: 0 0 auto;
+          flex: 0 0 auto;
+  width: 88%;
   max-width: 340px;
+  min-width: 0;
   overflow: hidden;
   text-align: center;
   margin: 0 auto;
 }
 
-/* h2 제목 기본 스타일: 짧은 경우 정중앙 고정 */
+/* h2 제목 기본 스타일: 짧은 경우 중앙 정렬, 긴 경우 마키 이동 */
 .song-info h2 {
-  color: transparent;
+  color: #ff8c64;
   background-image: -webkit-gradient(linear, left top, right top, from(#ff9966), to(#ff5e62));
   background-image: linear-gradient(to right, #ff9966, #ff5e62);
   -webkit-background-clip: text;
   background-clip: text;
-  margin-bottom: 0.5rem;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 0.45rem;
   display: inline-block;
   white-space: nowrap;
-  font-weight: 400;
+  font-size: clamp(1.1rem, 4.6vw, 1.5rem);
+  line-height: 1.3;
+  font-weight: 500;
   text-align: center;
+  max-width: none;
+  will-change: transform;
 }
 
 /* 제목이 영역보다 길 때 작동하는 좌우 왕복(Ping-Pong) 애니메이션 */
@@ -337,7 +359,12 @@ nav .library-opened-link {
 .song-info h3 {
   font-weight: 400;
   text-align: center;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0.2rem;
 }
 
 /* h2 좌에서 우로, 다시 우에서 좌로 넘어가는 왕복 애니메이션 */
@@ -395,9 +422,12 @@ nav .library-opened-link {
   -ms-flex-wrap: wrap;
       flex-wrap: wrap;
   width: 90%;
-  margin: auto;
+  margin: 0 auto;
   position: relative;
   z-index: 2;
+  -webkit-box-flex: 0;
+      -ms-flex: 0 0 auto;
+          flex: 0 0 auto;
 }
 
 .player div {
@@ -414,6 +444,7 @@ nav .library-opened-link {
           justify-content: center;
   border-radius: 8px;
   overflow: hidden;
+  touch-action: pan-x;
 }
 
 .player div div {
@@ -440,6 +471,7 @@ nav .library-opened-link {
   z-index: 0;
   -webkit-transition: width 0.2s ease;
   transition: width 0.2s ease;
+  touch-action: pan-x;
 }
 
 .player input::-webkit-slider-thumb {
@@ -458,7 +490,7 @@ nav .library-opened-link {
 
 /* 컨트롤러 */
 .player-control {
-  min-height: 10vh;
+  min-height: 9vh;
   display: -webkit-box;
   display: -ms-flexbox;
   display: flex;
@@ -470,6 +502,9 @@ nav .library-opened-link {
           justify-content: center;
   position: relative;
   z-index: 2;
+  -webkit-box-flex: 0;
+      -ms-flex: 0 0 auto;
+          flex: 0 0 auto;
 }
 
 .player-control i {
@@ -477,6 +512,7 @@ nav .library-opened-link {
   margin: 0 0.9rem;
   font-size: 1.3rem;
   transition: color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+  touch-action: manipulation;
 }
 
 #timer-btn, #shuffle-btn {
@@ -502,14 +538,16 @@ nav .library-opened-link {
   color: #ff9966;
   font-weight: 600;
   letter-spacing: 1px;
-  min-height: 1rem;
-  margin-top: -0.6rem;
-  margin-bottom: 0.3rem;
+  min-height: 1.1rem;
+  margin-bottom: 0.35rem;
   opacity: 0;
   transition: opacity 0.3s ease;
   pointer-events: none;
   position: relative;
   z-index: 2;
+  -webkit-box-flex: 0;
+      -ms-flex: 0 0 auto;
+          flex: 0 0 auto;
 }
 
 #timer-display.active {
@@ -546,6 +584,7 @@ nav .library-opened-link {
   background: #adcaf2;
   border-radius: 8px;
   outline: none;
+  touch-action: pan-x;
 }
 
 .sound-control input::-webkit-slider-thumb {
@@ -562,16 +601,19 @@ nav .library-opened-link {
   color: black;
 }
 
-/* 재생목록 레이어 (z-index: 20) */
+/* 재생목록 레이어 (z-index: 20) - 내부 세로 스크롤 허용하되 핀치 줌 차단 */
 .library {
-  max-height: 100vh;
-  min-height: 100vh;
-  width: 400px;
+  max-height: 100dvh;
+  min-height: 100dvh;
+  width: min(400px, 100vw);
   position: absolute;
   top: 0;
   left: 0;
   background-image: linear-gradient(300deg, #291f85, #3d3781, #444479);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   opacity: 0;
   -webkit-transform: translateX(-100%);
           transform: translateX(-100%);
@@ -620,27 +662,44 @@ nav .library-opened-link {
 
 .library-song {
   width: 100%;
-  min-height: 20%;
+  min-height: 84px;
   display: -webkit-box;
   display: -ms-flexbox;
   display: flex;
   -webkit-box-align: center;
       -ms-flex-align: center;
           align-items: center;
-  padding: 0.5rem;
+  padding: 0.55rem 0.75rem;
   -webkit-transition: all 0.3s ease;
   transition: all 0.3s ease;
   cursor: pointer;
 }
 
 .library-song img {
-  width: 30%;
-  margin-right: 0.8rem;
+  -webkit-box-flex: 0;
+      -ms-flex: 0 0 64px;
+          flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-right: 0.85rem;
+}
+
+.library-song-info {
+  -webkit-box-flex: 1;
+      -ms-flex: 1 1 auto;
+          flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .library-song h4,
 .library-song h3 {
   font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .library-song h3 {
@@ -648,10 +707,13 @@ nav .library-opened-link {
   background-image: -webkit-gradient(linear, left top, right top, from(#f8a57c), to(#f06d6f));
   background-image: linear-gradient(to right, #f8a57c, #f06d6f);
   -webkit-background-clip: text;
+  background-clip: text;
+  font-size: 0.95rem;
+  margin-bottom: 0.2rem;
 }
 
 .library-song h4 {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
 }
 
 .library-song:hover {
@@ -971,7 +1033,7 @@ nav .library-opened-link {
 }
 
 /* 복구된 h2 최초 진입 애니메이션 */
-h2 {
+.song-info h2 {
   animation-name: re3;
   animation-duration: 1.7s;
   animation-direction: alternate;
@@ -982,7 +1044,7 @@ h2 {
   to {transform: translate(0);}
 }
 
-h3 {
+.song-info h3 {
   animation-name: re4;
   animation-duration: 1.7s;
   animation-direction: alternate;
