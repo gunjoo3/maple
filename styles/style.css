@@ -116,14 +116,26 @@ nav {
           flex: 0 0 auto;
 }
 
-/* 재생목록이 열렸을 때 뒤로가기 버튼과 타이틀 문구 숨김 처리 */
-body:has(.library-opened) nav > a:first-child,
-body:has(.library-opened) nav > h4 {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  -webkit-transition: opacity 0.3s ease;
-  transition: opacity 0.3s ease;
+/* 모바일 화면에서만 재생목록이 열렸을 때 뒤로가기 버튼과 타이틀 문구 숨김 처리 */
+@media screen and (max-width: 768px) {
+  body:has(.library-opened) nav > a:first-child,
+  body:has(.library-opened) nav > h4 {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    -webkit-transition: opacity 0.3s ease;
+    transition: opacity 0.3s ease;
+  }
+}
+
+/* PC 화면에서는 재생목록이 열려도 뒤로가기 버튼과 h4 제목 항상 표시 */
+@media screen and (min-width: 769px) {
+  body:has(.library-opened) nav > a:first-child,
+  body:has(.library-opened) nav > h4 {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
 }
 
 nav a, nav h4 {
