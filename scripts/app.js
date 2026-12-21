@@ -6,6 +6,7 @@ const library = document.querySelector(".library");
 const libraryLink = document.getElementById("library-link");
 let librarySongs = Array.from(document.querySelectorAll(".library-song"));
 let playStatus = false;
+let currentPlayingId = null;
 
 // 앨범 아트 슬라이드 타이머 핸들러
 let slideTimeout1 = null;
@@ -21,15 +22,38 @@ const DB_VERSION = 1;
 const STORE_NAME = "audioStore";
 let currentBlobUrl = null;
 
+// ===================================================
+// 사파리 & 삼성 인터넷 핀치 줌 차단
+// ===================================================
+document.addEventListener(
+  "touchmove",
+  (event) => {
+    if (event.touches && event.touches.length > 1) {
+      event.preventDefault();
+    }
+  },
+  { passive: false }
+);
+
+["gesturestart", "gesturechange", "gestureend"].forEach((eventName) => {
+  document.addEventListener(
+    eventName,
+    (event) => {
+      event.preventDefault();
+    },
+    { passive: false }
+  );
+});
+
 // 메인 화면 상시 노출 토스트 메시지 함수
 let toastTimeout = null;
 function showToast(msg) {
   const toastEl = document.getElementById("toast2") || document.getElementById("toast");
   if (!toastEl) return;
-  
+
   toastEl.innerText = msg;
   toastEl.classList.add("reveal");
-  
+
   if (toastTimeout) clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => {
     toastEl.classList.remove("reveal");
@@ -94,28 +118,43 @@ async function cacheAudio(id, url) {
   }
 }
 
-// 음원 소스 세팅
-async function setAudioSource(song) {
-  if (currentBlobUrl) {
-    URL.revokeObjectURL(currentBlobUrl);
+// 음원 소스 세팅 (잠금화면/백그라운드 전환 지연 최소화)
+async function setAudioSource(song, autoPlay = false) {
+  const previousBlobUrl = currentBlobUrl;
+  const cachedBlob = await getCachedAudio(song.id);
+
+  if (cachedBlob) {
+    const nextBlobUrl = URL.createObjectURL(cachedBlob);
+    currentBlobUrl = nextBlobUrl;
+    audio.src = nextBlobUrl;
+    audio.load();
+    if (previousBlobUrl && previousBlobUrl !== nextBlobUrl) {
+      setTimeout(() => URL.revokeObjectURL(previousBlobUrl), 1500);
+    }
+  } else {
     currentBlobUrl = null;
+    audio.src = song.audio;
+    audio.load();
+    if (previousBlobUrl) {
+      setTimeout(() => URL.revokeObjectURL(previousBlobUrl), 1500);
+    }
+    cacheAudio(song.id, song.audio);
   }
 
-  const cachedBlob = await getCachedAudio(song.id);
-  if (cachedBlob) {
-    currentBlobUrl = URL.createObjectURL(cachedBlob);
-    audio.src = currentBlobUrl;
-  } else {
-    audio.src = song.audio;
-    cacheAudio(song.id, song.audio);
+  if (autoPlay) {
+    startPlayback(song);
   }
 }
 
 // 최초 1회 회전 애니메이션 종료 후 재실행 방지
 if (cover) {
-  cover.addEventListener("animationend", () => {
-    cover.classList.add("loaded");
-  }, { once: true });
+  cover.addEventListener(
+    "animationend",
+    () => {
+      cover.classList.add("loaded");
+    },
+    { once: true }
+  );
 }
 
 libraryLink.addEventListener("click", openLibrary);
@@ -134,20 +173,25 @@ function openLibrary() {
   }
 }
 
+function syncSelectedSongUI(songId, shouldScroll = false) {
+  currentPlayingId = Number(songId);
+  librarySongs.forEach((songEl) => {
+    const isMatch = Number(songEl.id) === currentPlayingId;
+    songEl.classList.toggle("selected", isMatch);
+    if (isMatch && shouldScroll) {
+      songEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+}
+
 librarySongs.forEach((song) => {
   song.addEventListener("click", () => {
-    librarySongs.forEach((otherSong) => {
-      otherSong.classList.remove("selected");
-    });
-    song.classList.add("selected");
-    song.scrollIntoView({ behavior: "smooth", block: "center" });
-    
-    songs.filter((selectedSong) => {
-      if (selectedSong.id == song.id) {
-        removeFromShuffleQueue(selectedSong.id);
-        playSong(selectedSong);
-      }
-    });
+    syncSelectedSongUI(song.id, true);
+    const selectedSong = songs.find((s) => Number(s.id) === Number(song.id));
+    if (selectedSong) {
+      removeFromShuffleQueue(selectedSong.id);
+      playSong(selectedSong);
+    }
   });
 });
 
@@ -171,16 +215,17 @@ function updateTitleMarquee(isInitial = false) {
   name.classList.remove("marquee");
   name.style.removeProperty("--marquee-dist");
 
-  // 넘치는 거리 계산
-  const overflowDist = name.scrollWidth - name.parentElement.clientWidth;
+  const containerWidth = name.parentElement.clientWidth;
+  const textWidth = name.scrollWidth;
+  const overflowDist = textWidth - containerWidth;
 
-  if (overflowDist > 5) {
-    name.style.setProperty("--marquee-dist", `${overflowDist + 15}px`);
-    
-    // 초기 로딩 시 1.7초(re3 진입 애니메이션)가 끝난 후 왕복 애니메이션 시작
-    const delay = isInitial ? 1700 : 300;
+  if (overflowDist > 6) {
+    name.style.setProperty("--marquee-dist", `${overflowDist + 16}px`);
+    const delay = isInitial ? 1750 : 250;
     marqueeTimeout = setTimeout(() => {
-      name.classList.add("marquee");
+      if (name.scrollWidth - name.parentElement.clientWidth > 6) {
+        name.classList.add("marquee");
+      }
     }, delay);
   }
 }
@@ -196,7 +241,7 @@ function getAbsoluteUrl(relativeUrl) {
 
 // OS 잠금화면 / 상단바 미디어 세션 동기화
 function updateMediaSession(song) {
-  if ("mediaSession" in navigator) {
+  if ("mediaSession" in navigator && song) {
     const fullArtworkUrl = getAbsoluteUrl(song.cover);
 
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -219,10 +264,14 @@ function updateMediaSession(song) {
     navigator.mediaSession.setActionHandler("pause", () => {
       if (playStatus) playPause();
     });
-    navigator.mediaSession.setActionHandler("previoustrack", () => skipSong("backward"));
-    navigator.mediaSession.setActionHandler("nexttrack", () => skipSong("forward"));
+    navigator.mediaSession.setActionHandler("previoustrack", () => {
+      skipSong("backward");
+    });
+    navigator.mediaSession.setActionHandler("nexttrack", () => {
+      skipSong("forward");
+    });
     navigator.mediaSession.setActionHandler("seekto", (details) => {
-      if (details.seekTime !== undefined) {
+      if (details.seekTime !== undefined && !isNaN(details.seekTime)) {
         audio.currentTime = details.seekTime;
         updatePositionState();
       }
@@ -233,44 +282,75 @@ function updateMediaSession(song) {
 // OS 상태바 진행 시간 실시간 동기화
 function updatePositionState() {
   if ("mediaSession" in navigator && "setPositionState" in navigator.mediaSession) {
-    if (audio.duration && !isNaN(audio.duration)) {
-      navigator.mediaSession.setPositionState({
-        duration: audio.duration,
-        playbackRate: audio.playbackRate,
-        position: audio.currentTime,
-      });
+    if (audio.duration && !isNaN(audio.duration) && isFinite(audio.duration)) {
+      const safePosition = Math.min(Math.max(0, audio.currentTime), audio.duration);
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: audio.duration,
+          playbackRate: audio.playbackRate || 1,
+          position: safePosition,
+        });
+      } catch (e) {
+        // 일부 브라우저 상태 전환 시 무시
+      }
     }
   }
 }
 
+const playPauseIcon = document.getElementById("play-pause");
+
+function startPlayback(song) {
+  const currentSongData =
+    song ||
+    (typeof songs !== "undefined" &&
+      songs.find((s) => Number(s.id) === Number(currentPlayingId || (songs[0] && songs[0].id)))) ||
+    (typeof songs !== "undefined" && songs[0]);
+
+  if (currentSongData) {
+    updateMediaSession(currentSongData);
+  }
+
+  playPauseIcon.className = "fas fa-pause";
+  cover.classList.add("playing");
+  playStatus = true;
+
+  const playPromise = audio.play();
+  if (playPromise && typeof playPromise.then === "function") {
+    playPromise
+      .then(() => {
+        if ("mediaSession" in navigator) {
+          navigator.mediaSession.playbackState = "playing";
+        }
+        updatePositionState();
+      })
+      .catch((e) => {
+        console.log("재생 오류:", e);
+      });
+  }
+}
+
 async function playSong(song, direction = null) {
+  if (!song) return;
+
+  syncSelectedSongUI(song.id, false);
   name.innerText = song.name;
   artist.innerText = song.artist;
   number.innerText = song.number;
 
-  // 제목 길이에 따른 왕복 애니메이션 적용
   updateTitleMarquee(false);
 
   cover.classList.add("loaded");
   localStorage.setItem(STORAGE_KEY, song.id);
-
-  // 상단 은은한 백드롭 색감 업데이트
   updateBackdrop(song.cover);
 
-  // 사파리 WebKit 렌더링 파이프라인 최적화 슬라이드
-  if (direction === "forward" || direction === "backward") {
+  // 화면이 보이는 상태일 때만 슬라이드 전환 애니메이션 적용 (잠금화면 전환 지연 방지)
+  const isDocHidden = document.hidden;
+  if (!isDocHidden && (direction === "forward" || direction === "backward")) {
     if (slideTimeout1) clearTimeout(slideTimeout1);
     if (slideTimeout2) clearTimeout(slideTimeout2);
 
     const outClass = direction === "forward" ? "slide-out-left" : "slide-out-right";
     const inClass = direction === "forward" ? "slide-in-right" : "slide-in-left";
-
-    // 사파리 이미지 디코딩 렉(Stutter) 방지: 비동기 사전 디코딩
-    const preloadImg = new Image();
-    preloadImg.src = song.cover;
-    if (preloadImg.decode) {
-      await preloadImg.decode().catch(() => {});
-    }
 
     cover.classList.remove("slide-out-left", "slide-in-right", "slide-out-right", "slide-in-left");
 
@@ -285,48 +365,37 @@ async function playSong(song, direction = null) {
         slideTimeout2 = setTimeout(() => {
           cover.classList.remove(inClass);
         }, 220);
-      }, 180);
+      }, 160);
     });
   } else {
     cover.classList.remove("slide-out-left", "slide-in-right", "slide-out-right", "slide-in-left");
     cover.setAttribute("src", song.cover);
   }
 
-  // 음원 소스 세팅 (IndexedDB 캐시 우선 적용)
-  await setAudioSource(song);
-
   updateMediaSession(song);
-
-  playStatus = false;
-  playPause();
+  await setAudioSource(song, true);
 }
 
 //*player control actions
-const playPauseIcon = document.getElementById("play-pause");
-
 playPauseIcon.addEventListener("click", () => {
   playPause();
 });
 
 function playPause() {
   if (playStatus === false) {
-    const selectedSongEl = document.querySelector(".library-song.selected");
-    const targetId = selectedSongEl ? selectedSongEl.id : (songs[0] && songs[0].id);
-    const currentSongData = (typeof songs !== "undefined" && songs.find((s) => s.id == targetId)) || (typeof songs !== "undefined" && songs[0]);
-    
-    if (currentSongData) {
-      updateMediaSession(currentSongData);
+    const targetId = currentPlayingId || (songs[0] && songs[0].id);
+    const currentSongData =
+      (typeof songs !== "undefined" && songs.find((s) => Number(s.id) === Number(targetId))) ||
+      (typeof songs !== "undefined" && songs[0]);
+
+    if (!audio.src || audio.src === window.location.href) {
+      if (currentSongData) {
+        playSong(currentSongData);
+        return;
+      }
     }
 
-    playPauseIcon.className = "fas fa-pause";
-    audio.play().then(() => {
-      if ("mediaSession" in navigator) {
-        navigator.mediaSession.playbackState = "playing";
-      }
-    }).catch((e) => console.log("재생 오류:", e));
-
-    cover.classList.add("playing");
-    playStatus = true;
+    startPlayback(currentSongData);
   } else {
     playPauseIcon.className = "fa fa-play-circle";
     audio.pause();
@@ -356,7 +425,9 @@ audio.addEventListener("loadedmetadata", () => {
   durationInput.value = audio.currentTime;
   durationInput.setAttribute("max", audio.duration);
   currentTime.innerText = `${timeFormat(audio.currentTime)}`;
-  endTime.innerText = `${timeFormat(audio.duration)}`;
+  if (endTime) {
+    endTime.innerText = `${timeFormat(audio.duration)}`;
+  }
   updatePositionState();
 });
 
@@ -382,7 +453,7 @@ let shuffleQueue = [];
 const shuffleBtn = document.getElementById("shuffle-btn");
 
 function buildShuffleQueue(currentId) {
-  const pool = songs.map((s) => s.id).filter((id) => id != currentId);
+  const pool = songs.map((s) => Number(s.id)).filter((id) => id !== Number(currentId));
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -405,8 +476,7 @@ if (shuffleBtn) {
     localStorage.setItem(SHUFFLE_STORAGE_KEY, isShuffle ? "true" : "false");
 
     if (isShuffle) {
-      const selectedSong = document.querySelector(".library-song.selected");
-      const currentId = selectedSong ? selectedSong.id : (songs[0] && songs[0].id);
+      const currentId = currentPlayingId || (songs[0] && songs[0].id);
       shuffleQueue = buildShuffleQueue(currentId);
       showToast("셔플 재생 ON");
     } else {
@@ -437,7 +507,7 @@ const timerBtn = document.getElementById("timer-btn");
 const timerDisplay = document.getElementById("timer-display");
 let timerInterval = null;
 let timerRemainingSeconds = 0;
-const timerOptions = [0, 15, 30, 45, 60]; // 분 단위 목록
+const timerOptions = [0, 15, 30, 45, 60];
 let timerOptionIndex = 0;
 
 function formatTimerDisplay(seconds) {
@@ -462,7 +532,6 @@ function stopTimer() {
 
 if (timerBtn) {
   timerBtn.addEventListener("click", () => {
-    // 옵션 순환 (0 -> 15 -> 30 -> 45 -> 60 -> 0)
     timerOptionIndex = (timerOptionIndex + 1) % timerOptions.length;
     const minutes = timerOptions[timerOptionIndex];
 
@@ -510,61 +579,41 @@ forward.addEventListener("click", () => skipSong("forward"));
 audio.addEventListener("ended", () => skipSong("forward"));
 
 function skipSong(direction) {
-  const selectedSong = document.querySelector(".library-song.selected");
-  const selectedSongIndex = librarySongs.indexOf(selectedSong);
-  const currentId = selectedSong ? selectedSong.id : (songs[0] && songs[0].id);
+  if (typeof songs === "undefined" || songs.length === 0) return;
 
-  if (direction === "forward" && isShuffle && typeof songs !== "undefined" && songs.length > 1) {
+  const currentId = Number(currentPlayingId || (songs[0] && songs[0].id));
+  const currentSongIdxInSongs = songs.findIndex((s) => Number(s.id) === currentId);
+
+  if (direction === "forward" && isShuffle && songs.length > 1) {
     if (shuffleQueue.length === 0) {
       shuffleQueue = buildShuffleQueue(currentId);
     }
 
     const nextId = shuffleQueue.shift();
-    const nextSongEl = document.getElementById(String(nextId));
-
-    librarySongs.forEach((s) => s.classList.remove("selected"));
-    if (nextSongEl) {
-      nextSongEl.classList.add("selected");
-      nextSongEl.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-
-    const targetSong = songs.find((s) => s.id == nextId);
+    const targetSong = songs.find((s) => Number(s.id) === Number(nextId));
     if (targetSong) {
+      syncSelectedSongUI(targetSong.id, !document.hidden);
       playSong(targetSong, "forward");
     }
     return;
   }
 
-  librarySongs.forEach((s) => s.classList.remove("selected"));
-
+  let targetSong = null;
   if (direction === "backward") {
-    let previousSong = librarySongs[selectedSongIndex - 1];
-    if (!previousSong) {
-      previousSong = librarySongs[librarySongs.length - 1];
-    }
-    previousSong.classList.add("selected");
-    previousSong.scrollIntoView({ behavior: "smooth", block: "center" });
-
-    songs.filter((song) => {
-      if (song.id == previousSong.id) {
-        removeFromShuffleQueue(song.id);
-        playSong(song, "backward");
-      }
-    });
+    const prevIndex = currentSongIdxInSongs > 0 ? currentSongIdxInSongs - 1 : songs.length - 1;
+    targetSong = songs[prevIndex];
   } else if (direction === "forward") {
-    let nextSong = librarySongs[selectedSongIndex + 1];
-    if (!nextSong) {
-      nextSong = librarySongs[0];
-    }
-    nextSong.classList.add("selected");
-    nextSong.scrollIntoView({ behavior: "smooth", block: "center" });
+    const nextIndex =
+      currentSongIdxInSongs >= 0 && currentSongIdxInSongs < songs.length - 1
+        ? currentSongIdxInSongs + 1
+        : 0;
+    targetSong = songs[nextIndex];
+  }
 
-    songs.filter((song) => {
-      if (song.id == nextSong.id) {
-        removeFromShuffleQueue(song.id);
-        playSong(song, "forward");
-      }
-    });
+  if (targetSong) {
+    removeFromShuffleQueue(targetSong.id);
+    syncSelectedSongUI(targetSong.id, !document.hidden);
+    playSong(targetSong, direction);
   }
 }
 
@@ -581,34 +630,30 @@ async function restoreLastPlayedSong() {
   if (typeof songs === "undefined" || songs.length === 0) return;
 
   const savedSongId = localStorage.getItem(STORAGE_KEY);
-  const targetSong = (savedSongId && songs.find((s) => s.id == savedSongId)) || songs[0];
+  const targetSong = (savedSongId && songs.find((s) => Number(s.id) === Number(savedSongId))) || songs[0];
 
+  currentPlayingId = Number(targetSong.id);
   cover.setAttribute("src", targetSong.cover);
   if (backdropImg) backdropImg.setAttribute("src", targetSong.cover);
   name.innerText = targetSong.name;
   artist.innerText = targetSong.artist;
   number.innerText = targetSong.number;
 
-  // 최초 접속 시 isInitial = true 전달 (re3 애니메이션 실행 대기)
   updateTitleMarquee(true);
-
-  // 셔플 상태 복원
   restoreShuffleState(targetSong.id);
-
-  await setAudioSource(targetSong);
-
-  librarySongs.forEach((songEl) => {
-    songEl.classList.remove("selected");
-    if (songEl.id == targetSong.id) {
-      songEl.classList.add("selected");
-    }
-  });
-
+  await setAudioSource(targetSong, false);
+  syncSelectedSongUI(targetSong.id, false);
   updateMediaSession(targetSong);
 }
 
-// 창 크기가 조절될 때 제목 marquee 상태 재계산
+// 창 크기 및 화면 복귀 시 제목 marquee 상태 재계산
 window.addEventListener("resize", () => updateTitleMarquee(false));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    updateTitleMarquee(false);
+    updatePositionState();
+  }
+});
 
 // 페이지 진입 시 마지막 곡 및 셔플 상태 즉시 복원
 restoreLastPlayedSong();
